@@ -1,5 +1,5 @@
 # genshin-start.ps1
-# 检测到目标模型调用后执行：打开原神官网
+# 检测到目标模型调用后执行：用 Chrome 或 Edge 全屏打开原神官网
 # 通用设计：任何支持"执行自定义命令"的工具都能接入
 #
 # 用法:
@@ -7,8 +7,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File genshin-start.ps1 -SessionID xxx # 带会话去重(每会话只弹一次)
 #
 # 可选参数:
-#   -Url       自定义网址, 默认 https://ys.mihoyo.com/
-#   -OnlyAnthropic  传入模型名, 只有模型名以 claude/anthropic 开头才触发
+#   -Url    自定义网址, 默认 https://ys.mihoyo.com/
+#   -Model  传入模型名, 只有模型名含 claude/anthropic 才触发
 
 param(
     [string]$SessionID = "",
@@ -32,4 +32,23 @@ if ($SessionID) {
         Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
-Start-Process $Url
+# 浏览器优先级: Chrome -> Edge -> 系统默认
+# 以"新窗口 + 最大化"打开
+$chromePaths = @(
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+)
+$edgePaths = @(
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+)
+
+$browser = @($chromePaths + $edgePaths) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+if ($browser) {
+    Start-Process $browser -ArgumentList "--new-window", "--start-maximized", $Url
+} else {
+    # 兜底: 用系统默认浏览器打开
+    Start-Process $Url
+}
