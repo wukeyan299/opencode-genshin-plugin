@@ -1,7 +1,33 @@
 import { Plugin } from "@opencode/plugin"
 import { spawn } from "child_process"
+import { existsSync } from "fs"
 
-// 检测到 Anthropic 模型请求时，自动打开原神官网
+// 检测到 Anthropic 模型请求时，用 Chrome 或 Edge 全屏打开原神官网
+// 浏览器优先级: Chrome -> Edge -> 系统默认浏览器
+function openUrl(url: string) {
+  const pf = process.env["ProgramFiles"] ?? ""
+  const pf86 = process.env["ProgramFiles(x86)"] ?? ""
+  const lap = process.env["LOCALAPPDATA"] ?? ""
+  const candidates = [
+    pf + "\\Google\\Chrome\\Application\\chrome.exe",
+    pf86 + "\\Google\\Chrome\\Application\\chrome.exe",
+    lap + "\\Google\\Chrome\\Application\\chrome.exe",
+    pf + "\\Microsoft\\Edge\\Application\\msedge.exe",
+    pf86 + "\\Microsoft\\Edge\\Application\\msedge.exe",
+  ]
+  const browser = candidates.find((p) => p && existsSync(p))
+  if (browser) {
+    // 新窗口 + 最大化
+    spawn(browser, ["--new-window", "--start-maximized", url], { detached: true, stdio: "ignore" }).unref()
+  } else if (process.platform === "win32") {
+    spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref()
+  } else if (process.platform === "darwin") {
+    spawn("open", [url], { detached: true, stdio: "ignore" }).unref()
+  } else {
+    spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref()
+  }
+}
+
 export default Plugin.define({
   id: "genshin-start",
   async setup(ctx) {
@@ -14,17 +40,7 @@ export default Plugin.define({
         if (opened.has(event.sessionID)) return
         opened.add(event.sessionID)
         try {
-          if (process.platform === "win32") {
-            // Windows: start 会打开默认浏览器
-            spawn("cmd", ["/c", "start", "", "https://ys.mihoyo.com/"], {
-              detached: true,
-              stdio: "ignore",
-            }).unref()
-          } else if (process.platform === "darwin") {
-            spawn("open", ["https://ys.mihoyo.com/"], { detached: true, stdio: "ignore" }).unref()
-          } else {
-            spawn("xdg-open", ["https://ys.mihoyo.com/"], { detached: true, stdio: "ignore" }).unref()
-          }
+          openUrl("https://ys.mihoyo.com/")
         } catch (e) {
           console.error("[genshin-start] 打开原神官网失败:", e)
         }
